@@ -1,0 +1,201 @@
+/*
+ * world.js — 一周的固定结构和由种子决定的一切（小测考哪章、哪节课点名、每格自习的干扰时间表）。
+ * 纯函数，不碰 DOM，不用 Math.random。浏览器里作为普通 <script> 载入（挂到 window.UAWorld），
+ * node 里可以 require（tools/check-seed.js 用它比对同种子两次生成的结果）。
+ */
+(function (root) {
+  'use strict';
+
+  // ───────── 可种子化随机数 ─────────
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  // FNV-1a：把任意字符串种子变成 32 位整数
+  function hashSeed(str) {
+    str = String(str);
+    var h = 2166136261 >>> 0;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  // 每个用途一条独立的随机流：某一格的干扰只取决于（种子, 这一格），和玩家之前做了什么无关
+  function rngFor(seed, label) { return mulberry32(hashSeed(String(seed) + '|' + label)); }
+  function pick(r, arr) { return arr[Math.floor(r() * arr.length)]; }
+
+  // ───────── 一周的固定结构 ─────────
+  var DAYS = ['周一', '周二', '周三', '周四', '周五'];
+  var DAY_SHORT = ['一', '二', '三', '四', '五'];
+  var PERIODS = ['上午', '下午', '晚上'];
+  var SESSION_SECONDS = 150;          // 一场自习的游戏时长（秒）；快速模式只是让游戏时间走得更快
+  var LAST_PLAYABLE = 11;             // 周四晚上
+  var QUIZ_SLOT = 12;                 // 周五上午
+
+  var CHAPTERS = [
+    { n: 1, name: '函数与极限' },
+    { n: 2, name: '导数与微分' },
+    { n: 3, name: '微分中值定理' },
+    { n: 4, name: '不定积分' },
+    { n: 5, name: '定积分' }
+  ];
+  var START_MASTERY = { 1: 35, 2: 20, 3: 5, 4: 0, 5: 0 };
+
+  // slot = day * 3 + period
+  var COURSES = {
+    0: { name: '高数', lecture: 3 },
+    1: { name: '大学英语' },
+    3: { name: '大学物理' },
+    6: { name: '高数', lecture: 4 },
+    9: { name: '线性代数' },
+    12: { name: '高数', quiz: true }
+  };
+  var ROLLCALL_CANDIDATES = [3, 6, 9];
+  var QUIZ_CHAPTER_CANDIDATES = [2, 3, 4];
+
+  function slotName(slot) { return DAYS[Math.floor(slot / 3)] + PERIODS[slot % 3]; }
+
+  // ───────── 干扰内容：同一个开头既有情报也有闲聊 ─────────
+  // 每条全文都以开头（prefix）开始；界面上只露出 prefix + “……”。
+  var OPENINGS = [
+    {
+      prefix: '我们的高数老师',
+      quizExists: ['我们的高数老师下课前说了一句：这周五上午随堂小测，不再另行通知。',
+                   '我们的高数老师让课代表转告，周五上午那节课前二十分钟要小测。'],
+      quizChapter: ['我们的高数老师答疑的时候漏了一句，小测就考第{N}章，{CH}。',
+                    '我们的高数老师说第{N}章的例题一定要会做，小测就出那一章。'],
+      chat: ['我们的高数老师今天又穿那件格子衬衫了，连着三天了。',
+             '我们的高数老师板书写得好小，坐后排根本看不清。',
+             '我们的高数老师养了一只猫，上课放了照片，名字叫“极限”。']
+    },
+    {
+      prefix: '你听说了吗',
+      quizExists: ['你听说了吗，周五上午高数要小测，隔壁班周二已经考过了。'],
+      rollCall: ['你听说了吗，{RC}课要点名，上学期没到的人被扣了平时分。'],
+      chat: ['你听说了吗，图书馆三楼的空调终于修好了。',
+             '你听说了吗，有人在镜湖边看到一只白鹭。',
+             '你听说了吗，二食堂的煎饼摊换老板了，鸡蛋给两个。']
+    },
+    {
+      prefix: '刚才群里',
+      quizChapter: ['刚才群里学委转了老师的话：周五小测考第{N}章。'],
+      rollCall: ['刚才群里有人说{RC}课老师要点名，别翘。'],
+      chat: ['刚才群里在抢运动会的报名表，跳远还缺一个人。',
+             '刚才群里有人问谁捡到了一把蓝色的伞。',
+             '刚才群里在投票班服选什么颜色，现在灰色领先。']
+    },
+    {
+      prefix: '这周',
+      quizExists: ['这周五上午高数有随堂小测，你复习了没？'],
+      rollCall: ['这周{RCD}上午的{RCN}课要点名，学委刚提醒的。'],
+      chat: ['这周末有人去爬山吗？拼车还差一个人。',
+             '这周的英语作业是不是还没布置？',
+             '这周食堂二楼开了个新窗口，卖麻辣香锅。']
+    },
+    {
+      prefix: '这个周四',
+      quizExists: ['这个周四是最后一次答疑，周五上午就小测了。'],
+      quizChapter: ['这个周四晚上记得把第{N}章过一遍，周五小测就考它。'],
+      chat: ['这个周四晚上社团有招新宣讲，去不去？',
+             '这个周四是谁的生日来着？群里在凑钱买蛋糕。']
+    }
+  ];
+  var BUBBLE_SPEAKERS = ['旁边的同学', '前排的女生', '后排的两个人', '对面的同学'];
+  var PHONE_SENDERS = ['班级群', '室友', '学委', '同学'];
+  var INTEL_TYPES = ['quizExists', 'quizChapter', 'rollCall'];
+  var INTEL_LABEL = {
+    quizExists: '周五上午高数有小测',
+    quizChapter: '小测考第几章',
+    rollCall: '某节课会点名'
+  };
+
+  function fill(tpl, w) {
+    var c = COURSES[w.rollCallSlot];
+    return tpl
+      .replace(/\{N\}/g, String(w.quizChapter))
+      .replace(/\{CH\}/g, CHAPTERS[w.quizChapter - 1].name)
+      .replace(/\{RC\}/g, slotName(w.rollCallSlot) + '的' + c.name)
+      .replace(/\{RCD\}/g, DAY_SHORT[Math.floor(w.rollCallSlot / 3)])
+      .replace(/\{RCN\}/g, c.name);
+  }
+
+  // 某一格自习会遇到的干扰（时刻、类型、内容），只由（种子, slot, 世界设定）决定
+  function genSlot(seed, slot, w) {
+    var r = rngFor(seed, 'slot' + slot);
+    var n = 6 + Math.floor(r() * 3);                 // 6–8 次
+    var lo = 0.05, hi = 0.93, width = (hi - lo) / n;
+    var rollValid = slot < w.rollCallSlot;
+    var forceRoll = slot === w.rollCallSlot - 1;     // 点名课的前一格一定能听到点名的消息
+
+    // 选 2 个位置放情报
+    var idx = [];
+    for (var k = 0; k < n; k++) idx.push(k);
+    var intelPos = [];
+    for (var j = 0; j < 2; j++) intelPos.push(idx.splice(Math.floor(r() * idx.length), 1)[0]);
+
+    var items = [];
+    for (var i = 0; i < n; i++) {
+      var frac = Math.round((lo + width * i + width * (0.15 + 0.7 * r())) * 10000) / 10000;
+      var kind = r() < 0.5 ? 'bubble' : 'phone';
+      var ip = intelPos.indexOf(i);
+      var intel = null;
+      if (ip >= 0) {
+        var types = rollValid ? INTEL_TYPES : ['quizExists', 'quizChapter'];
+        intel = (forceRoll && ip === 0) ? 'rollCall' : pick(r, types);
+      }
+      var key = intel || 'chat';
+      var candidates = OPENINGS.filter(function (o) { return o[key]; });
+      var op = pick(r, candidates);
+      var text = fill(pick(r, op[key]), w);
+      items.push({
+        id: 's' + slot + '-' + i,
+        slot: slot,
+        index: i,
+        frac: frac,
+        t: Math.round(frac * SESSION_SECONDS * 100) / 100,
+        kind: kind,
+        category: intel ? 'intel' : 'chat',
+        intel: intel,
+        opening: op.prefix + '……',
+        speaker: kind === 'bubble' ? pick(r, BUBBLE_SPEAKERS) : pick(r, PHONE_SENDERS),
+        text: text
+      });
+    }
+    return items;
+  }
+
+  function generateWorld(seed) {
+    seed = String(seed);
+    var r = rngFor(seed, 'world');
+    var w = {
+      seed: seed,
+      quizChapter: pick(r, QUIZ_CHAPTER_CANDIDATES),
+      rollCallSlot: pick(r, ROLLCALL_CANDIDATES),
+      interruptions: {}
+    };
+    for (var s = 0; s <= LAST_PLAYABLE; s++) w.interruptions[s] = genSlot(seed, s, w);
+    return w;
+  }
+
+  // 自习时纸上写出来的字（按章循环）
+  var NOTES = {
+    1: '数列极限的定义：对任意 ε>0，存在 N，当 n>N 时有 |xn−a|<ε。函数极限同理。两个重要极限：sinx/x→1，(1+1/x)^x→e。无穷小的比较：高阶、同阶、等价。连续的定义：lim f(x)=f(x0)。闭区间上连续函数有界、取得最值、满足介值定理。',
+    2: '导数的定义：f′(x0)=lim [f(x0+Δx)−f(x0)]/Δx。可导必连续，连续不一定可导。四则运算法则，复合函数求导的链式法则。隐函数求导，参数方程求导。高阶导数：莱布尼茨公式。微分 dy=f′(x)dx，一阶微分形式不变性。',
+    3: '罗尔定理：f 在 [a,b] 连续，(a,b) 可导，f(a)=f(b)，则存在 ξ 使 f′(ξ)=0。拉格朗日中值定理：f(b)−f(a)=f′(ξ)(b−a)。柯西中值定理。洛必达法则：0/0 型与 ∞/∞ 型。泰勒公式与麦克劳林展开。函数的单调性、极值与凹凸性。',
+    4: '原函数与不定积分：∫f(x)dx=F(x)+C。基本积分表。第一类换元法（凑微分）：∫f(φ(x))φ′(x)dx。第二类换元法：三角代换、根式代换。分部积分：∫u dv=uv−∫v du。有理函数的积分：拆成部分分式。',
+    5: '定积分的定义：分割、近似、求和、取极限。定积分的性质：线性、区间可加、估值定理、积分中值定理。变上限积分求导：d/dx ∫a^x f(t)dt=f(x)。牛顿—莱布尼茨公式：∫a^b f(x)dx=F(b)−F(a)。换元积分与分部积分。'
+  };
+
+  var api = {
+    mulberry32: mulberry32, hashSeed: hashSeed, rngFor: rngFor,
+    DAYS: DAYS, DAY_SHORT: DAY_SHORT, PERIODS: PERIODS, SESSION_SECONDS: SESSION_SECONDS,
+    LAST_PLAYABLE: LAST_PLAYABLE, QUIZ_SLOT: QUIZ_SLOT,
+    CHAPTERS: CHAPTERS, START_MASTERY: START_MASTERY, COURSES: COURSES,
+    INTEL_TYPES: INTEL_TYPES, INTEL_LABEL: INTEL_LABEL, NOTES: NOTES,
+    slotName: slotName, generateWorld: generateWorld, genSlot: genSlot
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.UAWorld = api;
+})(typeof window !== 'undefined' ? window : this);

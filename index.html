@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自习专注原型</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="frame">
+  <div id="stage">
+    <!-- 开始 -->
+    <section id="start" class="screen">
+      <div class="start-box">
+        <div class="kicker">原型 · 第一轮</div>
+        <h1>一周的自习</h1>
+        <div class="rule2"></div>
+        <p>周一到周五，每天上午、下午、晚上三格。有课的格子是固定的，空着的格子由你安排：自习、休息，或者出去玩。</p>
+        <p>自习时按住纸面或空格键写字。旁边有人说话、手机会亮，点开能看到全文，但会分心。</p>
+        <div class="start-row">
+          <label>种子 <input id="seedInput" type="text" spellcheck="false"></label>
+          <label class="chk"><input id="fastInput" type="checkbox"> 快速模式（一场自习约 30 秒）</label>
+        </div>
+        <button id="startBtn" class="btn btn-ink">开始这一周</button>
+        <div class="foot muted">同一个种子，每个人遇到的干扰时刻和内容完全一样。种子也可以写在网址里：?seed=1209&amp;fast=1</div>
+      </div>
+    </section>
+
+    <!-- 周历 -->
+    <section id="week" class="screen hidden">
+      <header class="bar">
+        <div class="bar-title">本周日程</div>
+        <div class="bar-right"><span id="weekSeed" class="muted"></span><button id="exportBtn1" class="btn btn-plain">导出记录</button></div>
+      </header>
+      <div class="week-body">
+        <div class="week-main">
+          <table id="grid"></table>
+          <div class="week-actions">
+            <div id="nextHint" class="muted"></div>
+            <button id="goBtn" class="btn btn-ink">开始</button>
+          </div>
+        </div>
+        <aside class="week-side">
+          <div class="side-fig" id="sideFig"></div>
+          <div class="side-block">
+            <div class="side-h">体力</div>
+            <div class="meter"><div id="wStamina" class="meter-fill"></div></div>
+            <div id="wStaminaNum" class="side-num"></div>
+          </div>
+          <div class="side-block">
+            <div class="side-h">高数掌握度（按章）</div>
+            <div id="wMastery"></div>
+          </div>
+          <div class="side-block">
+            <div class="side-h">听到的消息</div>
+            <div id="wIntel" class="intel-list"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 自习桌面 -->
+    <section id="desk" class="screen hidden">
+      <header class="bar hud">
+        <div id="hudSlot" class="bar-title"></div>
+        <div class="hud-meters">
+          <div class="hud-m"><span>时间</span><div class="meter thin"><div id="hudTime" class="meter-fill"></div></div></div>
+          <div class="hud-m"><span>专注</span><div class="meter"><div id="hudFocus" class="meter-fill blue"></div></div><b id="hudFocusNum"></b></div>
+          <div class="hud-m"><span>体力</span><div class="meter"><div id="hudStamina" class="meter-fill green"></div></div><b id="hudStaminaNum"></b></div>
+          <div class="hud-m"><span>已写</span><b id="hudChars"></b></div>
+          <div class="hud-m muted" id="hudSeed"></div>
+        </div>
+      </header>
+      <div id="scene">
+        <svg id="deskSvg" viewBox="0 0 1100 624" preserveAspectRatio="none"></svg>
+        <div id="book" class="book"><div class="book-l"><div class="book-t">高等数学（上）</div><div id="bookCh" class="book-ch"></div></div><div class="book-r"><div class="book-lines"></div></div></div>
+        <div id="paperWrap"><div id="paper"><div id="paperText"></div><div id="paperPage" class="paper-page"></div></div></div>
+        <div id="phone" class="phone"><div id="phoneScreen" class="phone-screen"></div></div>
+        <div id="bubbles"></div>
+        <svg id="fgSvg" viewBox="0 0 1100 624" preserveAspectRatio="none"></svg>
+        <div id="deskHint" class="desk-hint">按住纸面或空格键写字 · 点气泡或手机可以看消息</div>
+        <div id="tired" class="tired hidden">太累了，写不动了。</div>
+      </div>
+    </section>
+
+    <!-- 通用弹层 -->
+    <div id="modal" class="modal hidden"><div id="modalBox" class="modal-box"></div></div>
+  </div>
+</div>
+<script src="js/world.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
