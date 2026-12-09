@@ -40,10 +40,12 @@
     firstMin: 2, firstMax: 3.5,       // 第一个出现的时刻
     gapMin: 5, gapMax: 8,             // 相邻两个的间隔
     tailRoom: 3.5,                    // 最后一个至少离结束这么多秒（= 气泡停留的现实秒数，不开 ?fast 时能看完整）
-    intelPerSlot: 2,                  // 每场其中 2 个是情报
     sectionFrom: 5,                   // “只考某一节”从周二晚上起才会出现
-    sectionForced: [5, 10],           // 周二晚上、周四下午这两格一定有一条“只考某一节”
-    sheetFrom: 7                      // “可以带公式纸”从周三下午起才会出现，此后每场必有一条
+    sheetFrom: 7,                     // “可以带公式纸”从周三下午起才会出现
+    // 下面两项只是默认值：游戏里用的是 game.js 的 TUNE 里同名的两项（newWeek 传进 generateWorld）。
+    // 这里给不读 game.js 的 check.html 兜底；tools/check-seed.js 会检查两边一致。
+    quizWeightByDay: [0.10, 0.20, 0.35, 0.50],   // 每条打断是小测消息的概率：周一、周二、周三、周四
+    rollCallChance: 0.10              // 后面还有点名课时，每条打断是点名消息的概率（点名课前一格另有必出的一条）
   };
 
   var CHAPTERS = [
@@ -165,31 +167,26 @@
     var times = [first];
     gaps.forEach(function (x) { times.push(times[times.length - 1] + x); });
 
-    // 下一节还没上的点名课；点名课的前一格一定能听到它的点名消息
+    // 下一节还没上的点名课；点名课的前一格一定有一条它的点名消息（第几条由种子定）
     var nextRc = null;
     w.rollCallSlots.forEach(function (s) { if (s > slot && (nextRc === null || s < nextRc)) nextRc = s; });
-    var forced = [];
-    if (nextRc !== null && slot === nextRc - 1) forced.push('rollCall');
-    if (GEN.sectionForced.indexOf(slot) >= 0) forced.push('quizSection');
-    if (slot >= GEN.sheetFrom) forced.push('formulaSheet');
-    var pool = ['quizChapter'];
-    if (slot >= GEN.sectionFrom) pool.push('quizSection');
-    if (slot >= GEN.sheetFrom) pool.push('formulaSheet');
-    if (nextRc !== null) pool.push('rollCall');
-
-    // 选 2 个位置放情报
-    var idx = [];
-    for (var k = 0; k < n; k++) idx.push(k);
-    var intelPos = [];
-    for (var j = 0; j < GEN.intelPerSlot; j++) intelPos.push(idx.splice(Math.floor(r() * idx.length), 1)[0]);
+    var forcedPos = Math.floor(r() * n);                 // 总是掷，随机流不因这一格有没有必出点名而错位
+    if (!(nextRc !== null && slot === nextRc - 1)) forcedPos = -1;
+    var quizWeight = quizWeightFor(slot, w);
+    // 小测消息是哪一种：在这一格已经解锁的类型里等概率挑
+    var quizPool = ['quizChapter'];
+    if (slot >= GEN.sectionFrom) quizPool.push('quizSection');
+    if (slot >= GEN.sheetFrom) quizPool.push('formulaSheet');
 
     var items = [];
     for (var i = 0; i < n; i++) {
       var t = Math.round(times[i] * 100) / 100;
       var kind = r() < 0.5 ? 'bubble' : 'phone';
-      var ip = intelPos.indexOf(i);
+      // 每条都掷满三次（是不是点名、是不是小测、哪一种），随机流不因前面的结果而错位
+      var rcRoll = r(), quizRoll = r(), typeRoll = r();
       var intel = null;
-      if (ip >= 0) intel = ip < forced.length ? forced[ip] : pick(r, pool);
+      if (i === forcedPos || (nextRc !== null && rcRoll < w.rollCallChance)) intel = 'rollCall';
+      else if (quizRoll < quizWeight) intel = quizPool[Math.floor(typeRoll * quizPool.length)];
       var rc = intel === 'rollCall' ? nextRc : null;
       var key = intel || 'chat';
       var candidates = OPENINGS.filter(function (o) { return o[key]; });
@@ -213,8 +210,17 @@
     return items;
   }
 
-  function generateWorld(seed) {
+  // 这一格每条打断是小测消息的概率：按星期几（同一天上午、下午、晚上相同）
+  function quizWeightFor(slot, w) {
+    var arr = (w && w.quizWeightByDay) || GEN.quizWeightByDay;
+    var d = Math.floor(slot / 3);
+    return d < arr.length ? arr[d] : 0;
+  }
+
+  // opts：{ quizWeightByDay, rollCallChance }，游戏里由 game.js 的 TUNE 传入；不传用 GEN 里的默认值
+  function generateWorld(seed, opts) {
     seed = String(seed);
+    opts = opts || {};
     var r = rngFor(seed, 'world');
     var quizChapter = pick(r, QUIZ_CHAPTER_CANDIDATES);
     var quizSection = 1 + Math.floor(r() * SECTIONS[quizChapter].length);
@@ -227,6 +233,8 @@
       quizSection: quizSection,
       rollCallSlots: rcs,
       rollCallSlot: rcs[0],            // 第一轮的字段，保留（= 第一节点名课）
+      quizWeightByDay: (opts.quizWeightByDay || GEN.quizWeightByDay).slice(),
+      rollCallChance: opts.rollCallChance != null ? opts.rollCallChance : GEN.rollCallChance,
       interruptions: {}
     };
     for (var s = 0; s <= LAST_PLAYABLE; s++) w.interruptions[s] = genSlot(seed, s, w);
@@ -248,7 +256,7 @@
     LAST_PLAYABLE: LAST_PLAYABLE, QUIZ_SLOT: QUIZ_SLOT,
     CHAPTERS: CHAPTERS, SECTIONS: SECTIONS, START_MASTERY: START_MASTERY, COURSES: COURSES,
     INTEL_TYPES: INTEL_TYPES, QUIZ_INTEL: QUIZ_INTEL, INTEL_LABEL: INTEL_LABEL, NOTES: NOTES,
-    slotName: slotName, generateWorld: generateWorld, genSlot: genSlot
+    slotName: slotName, generateWorld: generateWorld, genSlot: genSlot, quizWeightFor: quizWeightFor
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.UAWorld = api;

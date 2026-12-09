@@ -15,9 +15,13 @@
     focusGain: 3,            // 写字时每秒 +（不受打扰一直写，约 22 秒从 35 升到 100）
     focusIdleLoss: 0.8,      // 停笔（看消息）时每秒 −
     focusOpenCost: 12,       // 点开一次干扰，专注立刻 −（第一轮 18）
-    speedBase: 3,            // 写字速度（字/秒）= speedBase + speedFocus × 专注/100
-    speedFocus: 9,
-    tiredSpeedMul: 0.5,      // 体力 < 15 时写字速度打折
+    // 学习效率（第三轮）：eff = √(max(专注,10)/50) × √(max(体力,10)/50) × √(max(100−压力,10)/50)，三项都是 50 时 eff = 1
+    effRef: 50,              // 每一项除以 50
+    effFloor: 10,            // 每一项的下限（压力那一项是 100−压力 不低于 10）：效率最低约 0.09
+    effExp: 0.5,             // 三项共用的指数（开根号）
+    speedEff: 7.5,           // 普通自习写字速度（字/秒）= speedEff × eff，每一帧用当时的数值算；= 第二轮专注 50 时的速度
+    speedBase: 3,            // 第二轮的写字速度 speedBase + speedFocus × 专注/100。第三轮普通自习不再用，
+    speedFocus: 9,           //   只留给认真学当基准（“同一时长普通自习、全程专注 100”= (3 + 9) × 36 字）
     staminaWriteBase: 0.2,   // 写字时体力每秒 −（base + focus × 专注/100）
     staminaWriteFocus: 0.4,
     staminaIdle: 0.08,       // 停笔、看消息时体力每秒 −
@@ -39,9 +43,22 @@
     deepAnimReal: 1.6,       // 画面上纸写满的现实秒数（?fast 下按倍率缩短）
     sheetBonus: 8,           // 手写公式纸：抄的正好是被考那一章时，小测 +8
     sheetStamina: 4,         // 抄公式纸 −4 体力
+    // 压力 0–100（第三轮）。翘课没被点名抓到压力不变
+    stressStart: 30,         // 开局
+    stressCourse: 2,         // 上一节课 +2
+    stressStudy: 4,          // 一场普通自习 +4（结束时结算）
+    stressDeep: 8,           // 一场认真学 +8
+    stressSheet: 2,          // 抄公式纸 +2
+    stressCaught: 6,         // 翘课被点名抓到 +6
+    stressRest: -3,          // 休息 −3
+    stressPlay: -12,         // 出去玩 −12
+    stressSleep: -5,         // 睡一晚 −5
     focusQuiet: 70,          // 专注 ≥ 70：远处同学的轮廓变淡（代替“环境声变小”，本轮没有音频）
     quizCoefKnown: 1.15,     // 小测成绩 = 被考那一章的掌握度 × 系数：听到过考哪一章 ×1.15
-    quizCoefUnknown: 0.9     //                                     没听到 ×0.9
+    quizCoefUnknown: 0.9,    //                                     没听到 ×0.9
+    // 干扰里的消息（传给 world.js 生成，同种子同数值结果完全一样）
+    quizWeightByDay: [0.10, 0.20, 0.35, 0.50],   // 每条打断是小测消息（考哪章 / 只考哪一节 / 公式纸）的概率：周一、周二、周三、周四
+    rollCallChance: 0.10     // 后面还有点名课时，每条打断是点名消息的概率（点名课前一格另有必出的一条）
   };
 
   // ───────── 参数 ─────────
@@ -123,7 +140,7 @@
   }
 
   function newWeek(seed, scale) {
-    var world = W.generateWorld(seed);
+    var world = W.generateWorld(seed, { quizWeightByDay: TUNE.quizWeightByDay, rollCallChance: TUNE.rollCallChance });
     G = {
       seed: seed, scale: scale, world: world,
       cur: 0,
@@ -133,6 +150,7 @@
       chapterOf: {},     // slot → 自习 / 认真学 / 抄公式纸的章
       sectionOf: {},     // slot → 认真学选的节（只有听说“只考某一节”之后才可能有）
       stamina: TUNE.staminaStart,
+      stress: TUNE.stressStart,
       mastery: JSON.parse(JSON.stringify(W.START_MASTERY)),
       playBonus: 0,
       intel: {},         // key（quizChapter / quizSection / formulaSheet / rollCall:<slot>）→ { firstSlot, count, text }
@@ -277,6 +295,8 @@
     $('sideFig').innerHTML = figureFront(140);
     $('wStamina').style.width = clamp(G.stamina, 0, 100) + '%';
     $('wStaminaNum').textContent = Math.round(G.stamina) + ' / 100';
+    $('wStress').style.width = clamp(G.stress, 0, 100) + '%';
+    $('wStressNum').textContent = Math.round(G.stress) + ' / 100';
     var m = '';
     W.CHAPTERS.forEach(function (ch) {
       m += '<div class="ch-row"><span>第' + ch.n + '章 ' + ch.name + '</span><div class="meter"><div class="meter-fill blue" style="width:' + clamp(G.mastery[ch.n], 0, 100) + '%"></div></div><b>' + Math.round(G.mastery[ch.n]) + '</b></div>';
@@ -304,7 +324,7 @@
       var c = W.COURSES[slot];
       var s0 = G.stamina;
       G.stamina = clamp(G.stamina - TUNE.staminaCourse, 0, 100);
-      lines.push('你去上了' + c.name + '。体力 ' + Math.round(s0) + ' → ' + Math.round(G.stamina) + '。');
+      lines.push('你去上了' + c.name + '。体力 ' + Math.round(s0) + ' → ' + Math.round(G.stamina) + '。' + addStress(TUNE.stressCourse));
       cellText = '已上';
       if (c.lecture) {
         var m0 = G.mastery[c.lecture];
@@ -319,12 +339,12 @@
       var s1 = G.stamina;
       if (a === 'rest') {
         G.stamina = clamp(G.stamina + TUNE.staminaRest, 0, 100);
-        lines.push('休息了一阵。体力 ' + Math.round(s1) + ' → ' + Math.round(G.stamina) + '。');
+        lines.push('休息了一阵。体力 ' + Math.round(s1) + ' → ' + Math.round(G.stamina) + '。' + addStress(TUNE.stressRest));
         cellText = (cellText ? cellText + ' · ' : '') + '休息';
       } else if (a === 'play') {
         G.stamina = clamp(G.stamina + TUNE.staminaPlay, 0, 100);
         G.playBonus = TUNE.focusPlayBonus;
-        lines.push('出去走了走，在镜湖边坐了一会儿。体力 ' + Math.round(s1) + ' → ' + Math.round(G.stamina) + '；下一场普通自习开头专注 +' + TUNE.focusPlayBonus + '。');
+        lines.push('出去走了走，在镜湖边坐了一会儿。体力 ' + Math.round(s1) + ' → ' + Math.round(G.stamina) + '。' + addStress(TUNE.stressPlay) + '下一场普通自习开头专注 +' + TUNE.focusPlayBonus + '。');
         cellText = (cellText ? cellText + ' · ' : '') + '出去玩';
       }
     }
@@ -340,7 +360,7 @@
     var name = W.COURSES[slot].name;
     if (isRollCall(slot)) {
       G.absences.push({ slot: slot, slotName: W.slotName(slot), course: name });
-      lines.push('你没去' + name + '。后来听说这节课点名了，记缺勤一次（平时分 −' + TUNE.absencePenalty + '）。');
+      lines.push('你没去' + name + '。后来听说这节课点名了，记缺勤一次（平时分 −' + TUNE.absencePenalty + '）。' + addStress(TUNE.stressCaught));
       G.done[slot] = { text: '翘了 · 点名了，记缺勤', red: true };
     } else {
       lines.push('你没去' + name + '。这节课没有点名。');
@@ -353,7 +373,7 @@
     if (slot % 3 === 2) {
       var s0 = G.stamina;
       G.stamina = clamp(G.stamina + TUNE.staminaSleep, 0, 100);
-      lines.push('睡了一晚。体力 ' + Math.round(s0) + ' → ' + Math.round(G.stamina) + '。');
+      lines.push('睡了一晚。体力 ' + Math.round(s0) + ' → ' + Math.round(G.stamina) + '。' + addStress(TUNE.stressSleep));
     }
     G.cur++;
     hideAll();
@@ -366,6 +386,16 @@
   }
 
   // ───────── 选章（自习 / 认真学 / 抄公式纸） ─────────
+  // 学习效率的一项：(max(x, 10) / 50) ^ 0.5
+  function effTerm(x) { return Math.pow(Math.max(x, TUNE.effFloor) / TUNE.effRef, TUNE.effExp); }
+  function eff(focus, stamina, stress) { return effTerm(focus) * effTerm(stamina) * effTerm(100 - stress); }
+  // 改压力，返回一句“压力 a → b。”（和体力的写法一样）
+  function addStress(d) {
+    var s0 = G.stress;
+    G.stress = clamp(G.stress + d, 0, 100);
+    return '压力 ' + Math.round(s0) + ' → ' + Math.round(G.stress) + '。';
+  }
+
   function deepCost() { return TUNE.deepStaminaMul * (TUNE.staminaWriteBase + TUNE.staminaWriteFocus) * W.SESSION_SECONDS; }
 
   function pickChapter(slot, mode) {
@@ -409,7 +439,7 @@
     G.sheet = { slot: slot, slotName: W.slotName(slot), chapter: chapter };
     G.chapterOf[slot] = chapter;
     Object.keys(G.plan).forEach(function (k) { if (+k > slot && G.plan[k] === 'sheet') G.plan[k] = null; });
-    lines.push('你把第 ' + chapter + ' 章' + W.CHAPTERS[chapter - 1].name + '的公式和几道例题的关键步骤抄在一张 A4 纸上，折好夹进教科书。体力 ' + Math.round(s0) + ' → ' + Math.round(G.stamina) + '。');
+    lines.push('你把第 ' + chapter + ' 章' + W.CHAPTERS[chapter - 1].name + '的公式和几道例题的关键步骤抄在一张 A4 纸上，折好夹进教科书。体力 ' + Math.round(s0) + ' → ' + Math.round(G.stamina) + '。' + addStress(TUNE.stressSheet));
     G.done[slot] = { text: prefix + '公式纸 · 第' + chapter + '章', red: red };
     finishSlot(W.slotName(slot) + ' · 抄公式纸', lines);
   }
@@ -444,6 +474,8 @@
       t: 0, last: null, done: false, realStart: now(),
       focus: clamp(f0, 0, 100), focusStart: clamp(f0, 0, 100),
       stamina: G.stamina, staminaStart: G.stamina,
+      stress: G.stress, stressStart: G.stress,
+      effStart: 0, effSum: 0, effN: 0,
       chars: 0, shown: 0, writeTime: 0, focusSum: 0, focusN: 0,
       masteryBefore: G.mastery[chapter],
       items: G.world.interruptions[slot].map(function (it) { return Object.assign({}, it); }),
@@ -453,6 +485,7 @@
       heard: [], opened: 0, quietSeconds: 0,
       page: 1, pageStart: 0
     };
+    S.effStart = eff(S.focus, S.stamina, S.stress);
     paintFocus(S.focus);
     S.items.forEach(function (it) { it.opened = false; it.openedAt = null; it.visibleRealSeconds = null; });
     sample();
@@ -479,8 +512,7 @@
   function step(dt, dtReal) {
     var writing = writingNow();
     if (writing) {
-      var spd = TUNE.speedBase + TUNE.speedFocus * S.focus / 100;
-      if (S.stamina < 15) spd *= TUNE.tiredSpeedMul;
+      var spd = TUNE.speedEff * eff(S.focus, S.stamina, S.stress);   // 体力到 0 时 writingNow() 为假，停笔
       S.chars += spd * dt;
       S.writeTime += dt;
       S.stamina -= (TUNE.staminaWriteBase + TUNE.staminaWriteFocus * S.focus / 100) * dt;
@@ -492,6 +524,7 @@
     S.stamina = clamp(S.stamina, 0, 100);
     S.focus = clamp(S.focus, 0, 100);
     S.focusSum += S.focus * dt; S.focusN += dt;
+    S.effSum += eff(S.focus, S.stamina, S.stress) * dt; S.effN += dt;
     if (S.focus >= TUNE.focusQuiet) S.quietSeconds += dt;
     S.t += dt;
     S.writing = writing;
@@ -508,7 +541,7 @@
   }
 
   function sample() {
-    S.samples.push({ t: r1(S.nextSample), focus: r1(S.focus), stamina: r1(S.stamina), writing: !!S.writing, chars: Math.floor(S.chars) });
+    S.samples.push({ t: r1(S.nextSample), focus: r1(S.focus), stamina: r1(S.stamina), stress: r1(S.stress), eff: r2(eff(S.focus, S.stamina, S.stress)), writing: !!S.writing, chars: Math.floor(S.chars) });
     S.nextSample += TUNE.sampleEvery;
   }
 
@@ -610,6 +643,8 @@
     $('hudFocusNum').textContent = Math.round(S.focus);
     $('hudStamina').style.width = S.stamina + '%';
     $('hudStaminaNum').textContent = Math.round(S.stamina);
+    $('hudStress').style.width = S.stress + '%';
+    $('hudStressNum').textContent = Math.round(S.stress);
     var n = Math.floor(S.chars);
     $('hudChars').textContent = n + ' 字';
     paintFocus(S.focus);
@@ -628,16 +663,20 @@
     var gain = chars / TUNE.charsPerPoint * (1 - m0 / TUNE.masteryCap);
     G.mastery[S.chapter] = Math.min(100, m0 + gain);
     G.stamina = S.stamina;
+    var stressLine = addStress(TUNE.stressStudy);
     var D = W.SESSION_SECONDS;
     var rec = {
       mode: 'normal',
       slot: S.slot, slotName: W.slotName(S.slot), chapter: S.chapter, section: null,
+      quizWeight: W.quizWeightFor(S.slot, G.world),
       sessionSeconds: D, timeScale: G.scale, realSeconds: r2((now() - S.realStart) / 1000),
       chars: chars, writeSeconds: r1(S.writeTime),
       charsPerMinute: r1(chars / (D / 60)),
       masteryBefore: r1(m0), masteryAfter: r1(G.mastery[S.chapter]),
       focusStart: r1(S.focusStart), focusEnd: r1(S.focus), focusMean: r1(S.focusSum / Math.max(1e-9, S.focusN)),
       staminaStart: r1(S.staminaStart), staminaEnd: r1(S.stamina),
+      stressStart: r1(S.stressStart), stressEnd: r1(G.stress),
+      effStart: r2(S.effStart), effMean: r2(S.effSum / Math.max(1e-9, S.effN)),
       quietSeconds: r1(S.quietSeconds),
       sampleEvery: TUNE.sampleEvery,
       bubbleLifeReal: TUNE.bubbleLifeReal,
@@ -662,6 +701,7 @@
       '<div>写了</div><div>' + chars + ' 字</div>' +
       '<div>第' + S.chapter + '章掌握度</div><div>' + Math.round(m0) + ' → ' + Math.round(G.mastery[S.chapter]) + '（+' + Math.round(G.mastery[S.chapter] - m0) + '）</div>' +
       '<div>体力</div><div>' + Math.round(S.staminaStart) + ' → ' + Math.round(S.stamina) + '</div>' +
+      '<div>压力</div><div>' + Math.round(S.stressStart) + ' → ' + Math.round(G.stress) + '</div>' +
       '<div>专注</div><div>' + Math.round(S.focusStart) + ' → ' + Math.round(S.focus) + '</div>' +
       '<div>干扰</div><div>出现 ' + S.items.length + ' 次，点开 ' + S.opened + ' 次</div>' +
       '</div>' + spark(S.samples, S.items) +
@@ -684,7 +724,9 @@
     var cost = deepCost();
     var afford = Math.min(1, G.stamina / cost);
     var fullChars = (TUNE.speedBase + TUNE.speedFocus) * D;          // 同一时长普通自习、全程专注 100 能写的字
-    var chars = Math.floor(fullChars * TUNE.deepGainMul * afford);
+    var st0 = G.stress;
+    var deepEff = effTerm(G.stamina) * effTerm(100 - st0);           // 第三轮：再乘体力、压力两项（取开场值），专注那一项不乘
+    var chars = Math.floor(fullChars * TUNE.deepGainMul * afford * deepEff);
     var mul = section ? TUNE.deepSectionMul : 1;
     var m0 = G.mastery[chapter], s0 = G.stamina;
     var gain = chars / TUNE.charsPerPoint * (1 - m0 / TUNE.masteryCap) * mul;
@@ -710,9 +752,11 @@
       $('scene').classList.remove('writing');
       G.mastery[chapter] = Math.min(100, m0 + gain);
       G.stamina = Math.max(0, s0 - cost);
+      addStress(TUNE.stressDeep);
       var rec = {
         mode: 'deep',
         slot: slot, slotName: W.slotName(slot), chapter: chapter,
+        quizWeight: W.quizWeightFor(slot, G.world),
         section: section, sectionName: section ? W.SECTIONS[chapter][section - 1] : null,
         sessionSeconds: D, timeScale: G.scale, realSeconds: r2((now() - S.realStart) / 1000),
         chars: chars, writeSeconds: r1(D * afford),
@@ -720,6 +764,9 @@
         masteryBefore: r1(m0), masteryAfter: r1(G.mastery[chapter]),
         focusStart: null, focusEnd: null, focusMean: null,
         staminaStart: r1(s0), staminaEnd: r1(G.stamina), quietSeconds: D,
+        stressStart: r1(st0), stressEnd: r1(G.stress),
+        effStart: r2(deepEff), effMean: r2(deepEff),                   // 认真学：体力项 × 压力项（开场值），不含专注
+
         deepGainMul: TUNE.deepGainMul, deepStaminaMul: TUNE.deepStaminaMul, sectionMul: mul, staminaCost: r1(cost), afforded: r2(afford),
         sampleEvery: TUNE.sampleEvery,
         bubbleLifeReal: TUNE.bubbleLifeReal,
@@ -737,6 +784,7 @@
         '<div>写了</div><div>' + chars + ' 字' + (afford < 1 ? '（体力不够，只学到 ' + Math.round(afford * 100) + '%）' : '') + '</div>' +
         '<div>第' + chapter + '章掌握度</div><div>' + Math.round(m0) + ' → ' + Math.round(G.mastery[chapter]) + '（+' + Math.round(G.mastery[chapter] - m0) + '）' + (section ? '　只学被考的那一节，效率 ×' + TUNE.deepSectionMul : '') + '</div>' +
         '<div>体力</div><div>' + Math.round(s0) + ' → ' + Math.round(G.stamina) + '</div>' +
+        '<div>压力</div><div>' + Math.round(st0) + ' → ' + Math.round(G.stress) + '</div>' +
         '<div>干扰</div><div>没有。手机一直扣着。</div>' +
         '</div>' +
         '<div class="heard"><div class="heard-h">听到的消息</div><div class="heard-line muted">这一格什么也没听到。</div></div>';
@@ -884,7 +932,7 @@
   function buildLog() {
     var w = G.world;
     return {
-      format: 'ua-study-focus-log/2',
+      format: 'ua-study-focus-log/3',
       seed: G.seed,
       timeScale: G.scale,
       sessionSeconds: W.SESSION_SECONDS,
@@ -920,6 +968,7 @@
       lectures: G.lectures,
       absences: G.absences,
       finalStamina: r1(G.stamina),
+      finalStress: r1(G.stress),
       finalMastery: G.mastery,
       quiz: G.quiz || null
     };
