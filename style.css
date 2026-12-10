@@ -43,20 +43,21 @@ h1 { font-size: 40px; font-weight: normal; letter-spacing: 6px; margin: 8px 0 0;
 
 /* 周历 */
 .week-body { position: absolute; top: 56px; left: 0; right: 0; bottom: 0; display: flex; }
-.week-main { flex: 1; padding: 26px 28px 20px; }
-.week-side { width: 300px; border-left: 1px solid var(--line); padding: 18px 22px; overflow-y: auto; }
+.week-main { flex: 1; padding: 14px 24px 10px; min-width: 0; }
+.week-side { width: 310px; border-left: 1px solid var(--line); padding: 12px 20px; overflow-y: auto; }
 #grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
 #grid th { font-weight: normal; font-size: 15px; letter-spacing: 2px; padding: 6px 0 8px; border-bottom: 2px solid var(--ink); text-align: left; }
 #grid th.ph { width: 54px; }
-#grid td { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); height: 118px; vertical-align: top; padding: 8px 8px; font-size: 15px; position: relative; }
+#grid td { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); height: 54px; vertical-align: top; padding: 8px 8px; font-size: 15px; position: relative; }
+#grid td { padding: 5px 7px; }
 #grid td.ph { border-right: 1px solid var(--ink); font-size: 14px; color: var(--ink2); letter-spacing: 2px; }
 #grid td.course { background: var(--tint); }
 #grid td.past { color: var(--past); }
 #grid td.cur { outline: 2px solid var(--ink); outline-offset: -2px; }
 #grid td.off { color: var(--line); }
-.cell-tag { font-size: 12px; color: var(--ink2); letter-spacing: 1px; margin-bottom: 4px; }
+.cell-tag { font-size: 11px; color: var(--ink2); letter-spacing: 1px; margin-bottom: 1px; }
 .cell-tag.now { color: var(--ink); }
-.cell-name { font-size: 16px; }
+.cell-name { font-size: 14px; }
 .cell-name.skip { text-decoration: line-through; color: var(--ink2); }
 .cell-sub { font-size: 12px; color: var(--ink2); margin-top: 4px; line-height: 1.5; }
 .cell-sub.red { color: var(--red); }
@@ -72,8 +73,10 @@ h1 { font-size: 40px; font-weight: normal; letter-spacing: 6px; margin: 8px 0 0;
 .skip-link { font-size: 12px; color: var(--ink2); text-decoration: underline; cursor: pointer; background: none; border: 0; padding: 0; margin-top: 6px; font-family: var(--font); }
 .week-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; gap: 16px; }
 #nextHint { font-size: 14px; }
-.side-fig { height: 150px; display: flex; justify-content: center; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
-.side-block { margin-bottom: 16px; }
+.side-top { display: flex; gap: 14px; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 10px; }
+.side-fig { flex: none; }
+.score-now { font-size: 34px; line-height: 1.1; letter-spacing: 1px; }
+.side-block { margin-bottom: 11px; }
 .side-h { font-size: 13px; letter-spacing: 2px; color: var(--ink2); margin-bottom: 6px; }
 .side-num { font-size: 13px; margin-top: 3px; }
 .meter { position: relative; height: 8px; border: 1px solid var(--ink); width: 100%; background: transparent; }
@@ -87,52 +90,6 @@ h1 { font-size: 40px; font-weight: normal; letter-spacing: 6px; margin: 8px 0 0;
 .intel-list { font-size: 13px; line-height: 1.6; }
 .intel-item { border-bottom: 1px dotted var(--line); padding: 4px 0; }
 .intel-item .when { color: var(--ink2); font-size: 12px; }
-
-/* 桌面 */
-.hud { padding: 0 20px; }
-.hud .bar-title { font-size: 16px; letter-spacing: 1px; white-space: nowrap; }
-.hud-meters { display: flex; align-items: center; gap: 12px; font-size: 13px; white-space: nowrap; }
-.hud-m { display: flex; align-items: center; gap: 6px; }
-.hud-m .meter { width: 70px; }
-.hud-m .meter.thin { width: 100px; }
-.hud-m b { font-weight: normal; min-width: 26px; }
-#scene { position: absolute; top: 56px; left: 0; width: 1100px; height: 624px; overflow: hidden; user-select: none; -webkit-user-select: none; }
-#deskSvg, #fgSvg { position: absolute; inset: 0; width: 100%; height: 100%; }
-#fgSvg { pointer-events: none; z-index: 4; }
-.book { position: absolute; left: 90px; top: 200px; width: 300px; height: 210px; display: flex; transform: rotate(-7deg); z-index: 2; box-shadow: 6px 8px 0 rgba(31,28,24,0.12); }
-.book-l, .book-r { flex: 1; background: #EFE8D8; border: 1px solid #B9AE98; padding: 14px 12px; }
-.book-l { border-right: 0; }
-.book-t { font-size: 12px; color: var(--ink2); letter-spacing: 2px; }
-.book-ch { font-size: 18px; margin-top: 18px; line-height: 1.5; }
-.book-lines { height: 100%; background: repeating-linear-gradient(transparent 0 13px, #D7CDB8 13px 14px); }
-#paperWrap { position: absolute; left: 380px; top: 150px; width: 430px; height: 470px; perspective: 900px; z-index: 2; }
-#paper { position: absolute; inset: 0; background: #FBF8F1; transform: rotateX(24deg) rotate(-2deg); transform-origin: 50% 100%; padding: 30px 32px; box-shadow: 0 10px 0 rgba(31,28,24,0.10); }
-#paperText { font-size: 17px; line-height: 1.85; color: #263247; word-break: break-all; letter-spacing: 0.5px; }
-.paper-page { position: absolute; right: 18px; bottom: 12px; font-size: 12px; color: var(--ink2); }
-.phone { position: absolute; left: 870px; top: 290px; width: 118px; height: 210px; background: #24211E; transform: rotate(9deg); padding: 10px 8px 16px; z-index: 2; cursor: default; box-shadow: 6px 8px 0 rgba(31,28,24,0.15); }
-.phone-screen { width: 100%; height: 100%; background: #33302B; font-size: 13px; line-height: 1.5; padding: 10px 8px; color: var(--ink); }
-.phone.lit { cursor: pointer; }
-.phone.lit .phone-screen { background: #E9E4D8; }
-/* 认真学：手机扣在桌上（背面朝上） */
-.phone.down { background: #3A3631; transform: rotate(-4deg) translate(10px, 30px); }
-.phone.down .phone-screen { background: #3A3631; border: 1px solid #2A2724; }
-.phone.down::after { content: ""; position: absolute; left: 16px; top: 16px; width: 26px; height: 34px; border: 1px solid #22201D; background: #2E2B27; }
-.phone-from { font-size: 12px; color: var(--ink2); margin-bottom: 6px; }
-#bubbles { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
-.bubble { position: absolute; pointer-events: auto; cursor: pointer; background: var(--paper); border: 1px solid var(--ink); padding: 8px 12px 9px; font-size: 15px; max-width: 280px; animation: pop 0.25s ease-out; }
-.bubble::after { content: ""; position: absolute; bottom: -9px; left: 26px; border-left: 9px solid transparent; border-right: 3px solid transparent; border-top: 9px solid var(--ink); }
-.bubble .who { font-size: 12px; color: var(--ink2); margin-bottom: 3px; }
-.bubble.fade, .phone-screen.fade { opacity: 0.35; transition: opacity 0.8s; }
-@keyframes pop { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
-.desk-hint { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 13px; color: var(--ink2); z-index: 6; pointer-events: none; }
-.tired { position: absolute; left: 470px; top: 90px; font-size: 16px; color: var(--red); z-index: 6; }
-.pen { transform-box: fill-box; transform-origin: 50% 100%; }
-.writing .pen { animation: scrib var(--pen, 0.18s) infinite alternate linear; }
-/* 专注高时远处的同学变淡（代替环境声变小） */
-#deskSvg .classmates { transition: opacity 1.2s; }
-.quiet #deskSvg .classmates { opacity: 0.28; }
-#paperText { transition: letter-spacing 0.6s, line-height 0.6s; }
-@keyframes scrib { from { transform: translate(-3px, 0) rotate(-2deg); } to { transform: translate(3px, -2px) rotate(2deg); } }
 
 /* 弹层 */
 .modal { position: absolute; inset: 0; background: rgba(31,28,24,0.38); display: flex; align-items: center; justify-content: center; z-index: 20; }
@@ -167,3 +124,38 @@ h1 { font-size: 40px; font-weight: normal; letter-spacing: 6px; margin: 8px 0 0;
 table.sum { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 6px; }
 table.sum td, table.sum th { border-bottom: 1px solid var(--line); padding: 5px 4px; text-align: left; font-weight: normal; }
 table.sum th { color: var(--ink2); border-bottom: 1px solid var(--ink); }
+
+/* 第四轮：手牌 */
+.red { color: var(--red); }
+.meter-fill.redfill { background: var(--red); }
+.meter .tick { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--red); }
+.at-row { display: grid; grid-template-columns: 18px 64px 24px 1fr; gap: 6px; align-items: center; font-size: 13px; margin-bottom: 5px; }
+.at-row .meter { height: 6px; }
+.at-row b { font-weight: normal; text-align: right; }
+.at-w { font-size: 12px; white-space: nowrap; }
+.hand-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-top: 12px; border-top: 2px solid var(--ink); padding-top: 8px; }
+.hand-title { font-size: 17px; letter-spacing: 2px; white-space: nowrap; }
+#lastLine { font-size: 13px; text-align: right; }
+.hand { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px; min-height: 250px; }
+.card { display: flex; flex-direction: column; text-align: left; padding: 10px 11px 9px; border: 1px solid var(--ink); background: #FBF8F1; color: var(--ink); cursor: pointer; border-radius: 0; font-family: var(--font); min-height: 250px; }
+.card:hover:not(:disabled) { background: var(--tint); outline: 2px solid var(--ink); outline-offset: -2px; }
+.card.idle { border-style: dashed; background: transparent; }
+.card.locked { cursor: default; color: var(--ink2); border-color: var(--line); background: transparent; }
+.card-kind { font-size: 11px; letter-spacing: 3px; color: var(--ink2); }
+.card.训练 .card-kind { color: var(--blue); }
+.card.恢复 .card-kind { color: var(--green); }
+.card.情报 .card-kind { color: var(--ochre); }
+.card-name { font-size: 18px; margin: 4px 0 8px; padding-bottom: 7px; border-bottom: 1px solid var(--line); }
+.card-fx { flex: 1; }
+.fx { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; line-height: 1.75; }
+.fx span:first-child { color: var(--ink2); flex: none; }
+.fx span:last-child { text-align: right; }
+.fx.up span:last-child { color: var(--blue); }
+.fx.good span:last-child { color: var(--green); }
+.fx.bad span:last-child { color: var(--red); }
+.card-score { font-size: 12px; color: var(--ink2); border-top: 1px solid var(--line); padding-top: 5px; margin-top: 6px; }
+.card-note { font-size: 12px; color: var(--ink2); margin-top: 4px; line-height: 1.5; }
+.card-lock { font-size: 12px; color: var(--red); margin-top: 4px; line-height: 1.5; }
+.next-hand { font-size: 12px; margin-top: 8px; line-height: 1.6; }
+.boss-go { grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; justify-content: center; }
+.big-score small { display: block; font-size: 14px; margin: 6px 0 0; letter-spacing: 3px; }

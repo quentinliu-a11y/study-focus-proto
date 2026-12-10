@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>自习专注原型</title>
+<title>备战周原型</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,79 +12,68 @@
     <!-- 开始 -->
     <section id="start" class="screen">
       <div class="start-box">
-        <div class="kicker">原型 · 第二轮</div>
-        <h1>一周的自习</h1>
+        <div class="kicker">原型 · 第四轮</div>
+        <h1>备战周</h1>
         <div class="rule2"></div>
-        <p>周一到周五，每天上午、下午、晚上三格。有课的格子是固定的，空着的格子由你安排：自习、休息，或者出去玩。</p>
-        <p>自习时纸上会自己写下去。旁边有人说话、手机会亮，点开能看到全文，但会分心。不点，就是继续专心写。</p>
+        <p>周五上午，你的小兽要去打守关兽。从周一到周四，每天上午、下午、晚上各一格，每格发三张牌，选一张打出去：训练、休息、出去玩，或者去侦查守关兽。</p>
+        <p>守关兽有两个弱点，开局只告诉你一个。练对了属性，周五才打得过。</p>
         <div class="start-row">
           <label>种子 <input id="seedInput" type="text" spellcheck="false"></label>
         </div>
         <button id="startBtn" class="btn btn-ink">开始这一周</button>
-        <div class="foot muted">同一个种子，每个人遇到的干扰时刻和内容完全一样。种子也可以写在网址里：?seed=1209</div>
+        <div class="foot muted">同一个种子，守关兽的弱点和每一格发的牌完全一样。种子也可以写在网址里：?seed=1209</div>
       </div>
     </section>
 
-    <!-- 周历 -->
+    <!-- 主界面 -->
     <section id="week" class="screen hidden">
       <header class="bar">
-        <div class="bar-title">本周日程</div>
+        <div class="bar-title">备战周</div>
         <div class="bar-right"><span id="weekSeed" class="muted"></span><button id="exportBtn1" class="btn btn-plain">导出记录</button></div>
       </header>
       <div class="week-body">
         <div class="week-main">
           <table id="grid"></table>
-          <div class="week-actions">
-            <div id="nextHint" class="muted"></div>
-            <button id="goBtn" class="btn btn-ink">开始</button>
+          <div class="hand-head">
+            <div id="handTitle" class="hand-title"></div>
+            <div id="lastLine" class="muted"></div>
           </div>
+          <div id="hand" class="hand"></div>
+          <div id="nextHand" class="next-hand muted"></div>
         </div>
         <aside class="week-side">
-          <div class="side-fig" id="sideFig"></div>
+          <div class="side-top">
+            <div class="side-fig" id="sideFig"></div>
+            <div class="side-top-r">
+              <div class="side-h">预计战力</div>
+              <div id="wScore" class="score-now"></div>
+              <div id="wScoreNote" class="side-num muted"></div>
+            </div>
+          </div>
           <div class="side-block">
             <div class="side-h">体力</div>
-            <div class="meter"><div id="wStamina" class="meter-fill"></div></div>
+            <div class="meter"><div id="wStamina" class="meter-fill green"></div></div>
             <div id="wStaminaNum" class="side-num"></div>
           </div>
           <div class="side-block">
             <div class="side-h">压力</div>
-            <div class="meter"><div id="wStress" class="meter-fill"></div></div>
+            <div class="meter"><div id="wStress" class="meter-fill"></div><i class="tick" id="tick1"></i><i class="tick" id="tick2"></i></div>
             <div id="wStressNum" class="side-num"></div>
           </div>
           <div class="side-block">
-            <div class="side-h">高数掌握度（按章）</div>
-            <div id="wMastery"></div>
+            <div class="side-h">专注</div>
+            <div class="meter"><div id="wFocus" class="meter-fill blue"></div></div>
+            <div id="wFocusNum" class="side-num"></div>
           </div>
           <div class="side-block">
-            <div class="side-h">听到的消息</div>
+            <div class="side-h">小兽的属性 · 守关兽怕不怕</div>
+            <div id="wAttr"></div>
+          </div>
+          <div class="side-block">
+            <div class="side-h">侦查到的情报</div>
             <div id="wIntel" class="intel-list"></div>
           </div>
         </aside>
-      </div>
-    </section>
-
-    <!-- 自习桌面 -->
-    <section id="desk" class="screen hidden">
-      <header class="bar hud">
-        <div id="hudSlot" class="bar-title"></div>
-        <div class="hud-meters">
-          <div class="hud-m"><span>时间</span><div class="meter thin"><div id="hudTime" class="meter-fill"></div></div></div>
-          <div class="hud-m"><span>专注</span><div class="meter"><div id="hudFocus" class="meter-fill blue"></div></div><b id="hudFocusNum"></b></div>
-          <div class="hud-m"><span>体力</span><div class="meter"><div id="hudStamina" class="meter-fill green"></div></div><b id="hudStaminaNum"></b></div>
-          <div class="hud-m"><span>压力</span><div class="meter"><div id="hudStress" class="meter-fill green"></div></div><b id="hudStressNum"></b></div>
-          <div class="hud-m"><span>已写</span><b id="hudChars"></b></div>
-          <div class="hud-m muted" id="hudSeed"></div>
-        </div>
-      </header>
-      <div id="scene">
-        <svg id="deskSvg" viewBox="0 0 1100 624" preserveAspectRatio="none"></svg>
-        <div id="book" class="book"><div class="book-l"><div class="book-t">高等数学（上）</div><div id="bookCh" class="book-ch"></div></div><div class="book-r"><div class="book-lines"></div></div></div>
-        <div id="paperWrap"><div id="paper"><div id="paperText"></div><div id="paperPage" class="paper-page"></div></div></div>
-        <div id="phone" class="phone"><div id="phoneScreen" class="phone-screen"></div></div>
-        <div id="bubbles"></div>
-        <svg id="fgSvg" viewBox="0 0 1100 624" preserveAspectRatio="none"></svg>
-        <div id="deskHint" class="desk-hint">纸上会自己写下去 · 点气泡或手机可以看消息（会分心）</div>
-        <div id="tired" class="tired hidden">太累了，写不动了。</div>
       </div>
     </section>
 
